@@ -1,0 +1,44 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2025-04-11 18:15:50.616589",
+ "default_view": "List",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "label_number",
+  "label_type",
+  "barcode_html"
+ ],
+ "fields": [
+  {
+   "fieldname": "label_number",
+   "fieldtype": "Data",
+   "label": "Label No"
+  },
+  {
+   "fieldname": "label_type",
+   "fieldtype": "Select",
+   "label": "Label Type",
+   "options": "\nPallet ID\nNumber Plate"
+  },
+  {
+   "fieldname": "barcode_html",
+   "fieldtype": "HTML",
+   "label": "Barcode HTML"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2025-04-11 20:02:44.905315",
+ "modified_by": "Administrator",
+ "module": "settlement",
+ "name": "Label Print Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

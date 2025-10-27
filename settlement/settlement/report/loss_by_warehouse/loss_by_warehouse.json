@@ -1,0 +1,33 @@
+{
+ "add_total_row": 0,
+ "columns": [],
+ "creation": "2025-06-17 23:58:50.090903",
+ "disable_prepared_report": 0,
+ "disabled": 0,
+ "docstatus": 0,
+ "doctype": "Report",
+ "filters": [],
+ "idx": 0,
+ "is_standard": "Yes",
+ "javascript": "",
+ "letter_head": "Standard",
+ "modified": "2025-06-18 08:23:23.970391",
+ "modified_by": "Administrator",
+ "module": "settlement",
+ "name": "Loss by Warehouse",
+ "owner": "Administrator",
+ "prepared_report": 0,
+ "query": "",
+ "ref_doctype": "Stock Reconciliation",
+ "report_name": "Loss by Warehouse",
+ "report_script": "import frappe\r\nfrom frappe.utils import flt\r\nfrom datetime import datetime\r\n\r\ndef execute(filters=None):\r\n    columns = [\r\n        {\"label\": \"Warehouse\", \"fieldname\": \"warehouse\", \"fieldtype\": \"Link\", \"options\": \"Warehouse\", \"width\": 200},\r\n        {\"label\": \"Current Count Date\", \"fieldname\": \"current_date\", \"fieldtype\": \"Date\", \"width\": 120},\r\n        {\"label\": \"Previous Count Date\", \"fieldname\": \"previous_date\", \"fieldtype\": \"Date\", \"width\": 120},\r\n        {\"label\": \"Sales Qty\", \"fieldname\": \"sales_qty\", \"fieldtype\": \"Float\", \"width\": 100},\r\n        {\"label\": \"Sales Value\", \"fieldname\": \"sales_value\", \"fieldtype\": \"Currency\", \"width\": 120},\r\n        {\"label\": \"Qty Difference\", \"fieldname\": \"qty_diff\", \"fieldtype\": \"Float\", \"width\": 120},\r\n        {\"label\": \"Stock Loss %% (Qty)\", \"fieldname\": \"loss_qty_pct\", \"fieldtype\": \"Percent\", \"width\": 100},\r\n        {\"label\": \"Sales Value of Qty Diff\", \"fieldname\": \"qty_diff_val\", \"fieldtype\": \"Currency\", \"width\": 140},\r\n        {\"label\": \"Stock Loss %% (Value)\", \"fieldname\": \"loss_val_pct\", \"fieldtype\": \"Percent\", \"width\": 100},\r\n    ]\r\n\r\n    data = []\r\n\r\n    # Step 1: Get the 2 most recent stock counts per warehouse\r\n    stock_counts = frappe.db.sql(\"\"\"\r\n        SELECT sri.warehouse, sr.name, sr.posting_date\r\n        FROM `tabStock Reconciliation` sr\r\n        JOIN `tabStock Reconciliation Item` sri ON sri.parent = sr.name\r\n        WHERE sri.warehouse IS NOT NULL\r\n        ORDER BY sri.warehouse, sr.posting_date DESC\r\n    \"\"\", as_dict=True)\r\n\r\n    warehouse_dates = {}\r\n    for row in stock_counts:\r\n        wh = row.warehouse\r\n        if wh not in warehouse_dates:\r\n            warehouse_dates[wh] = [row]\r\n        elif len(warehouse_dates[wh]) < 2:\r\n            warehouse_dates[wh].append(row)\r\n\r\n    # Step 2: Process each warehouse with 2 stock counts\r\n    for wh, dates in warehouse_dates.items():\r\n        if len(dates) < 2:\r\n            continue\r\n\r\n        current = dates[0]\r\n        previous = dates[1]\r\n\r\n        # Sales between counts\r\n        sales = frappe.db.sql(\"\"\"\r\n            SELECT SUM(sii.qty), SUM(sii.amount)\r\n            FROM `tabSales Invoice` si\r\n            JOIN `tabSales Invoice Item` sii ON sii.parent = si.name\r\n            WHERE si.docstatus = 1\r\n              AND sii.warehouse = %s\r\n              AND si.posting_date BETWEEN %s AND %s\r\n        \"\"\", (wh, previous.posting_date, current.posting_date), as_list=True)\r\n\r\n        sales_qty = flt(sales[0][0]) if sales[0][0] else 0\r\n        sales_val = flt(sales[0][1]) if sales[0][1] else 0\r\n\r\n        # Qty diff and value loss from most recent stock count\r\n        qty_diff_data = frappe.db.sql(\"\"\"\r\n            SELECT sri.item_code, sri.quantity_difference,\r\n                   COALESCE(ip.price_list_rate, 0)\r\n            FROM `tabStock Reconciliation Item` sri\r\n            LEFT JOIN `tabItem Price` ip\r\n              ON ip.item_code = sri.item_code AND ip.price_list = 'Standard Selling'\r\n            WHERE sri.parent = %s AND sri.warehouse = %s\r\n        \"\"\", (current.name, wh), as_dict=True)\r\n\r\n        total_qty_diff = 0\r\n        total_value_loss = 0\r\n        for row in qty_diff_data:\r\n            total_qty_diff += flt(row.quantity_difference)\r\n            total_value_loss += flt(row.quantity_difference) * flt(row.price_list_rate)\r\n\r\n        row = {\r\n            \"warehouse\": wh,\r\n            \"current_date\": current.posting_date,\r\n            \"previous_date\": previous.posting_date,\r\n            \"sales_qty\": sales_qty,\r\n            \"sales_value\": sales_val,\r\n            \"qty_diff\": total_qty_diff,\r\n            \"loss_qty_pct\": round((total_qty_diff / sales_qty * 100), 2) if sales_qty else 0,\r\n            \"qty_diff_val\": total_value_loss,\r\n            \"loss_val_pct\": round((total_value_loss / sales_val * 100), 2) if sales_val else 0\r\n        }\r\n\r\n        data.append(row)\r\n\r\n    return columns, data\r\n",
+ "report_type": "Script Report",
+ "roles": [
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "Regional Manager"
+  }
+ ]
+}
